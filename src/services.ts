@@ -47,12 +47,15 @@ function pagination(args: PageArgs): { take: number; cursor?: { id: string }; sk
 
 export async function listFolders(database: Database, args: PageArgs) {
   const requestedSize = pageSizeSchema.parse(args.first ?? 20);
-  const result = await database.folder.findMany({
-    ...pagination(args),
-    orderBy: { id: "asc" },
-    include: { bookmarks: { orderBy: { createdAt: "desc" } } }
-  });
-  return pageInfo(result, requestedSize);
+  const [result, totalCount] = await Promise.all([
+    database.folder.findMany({
+      ...pagination(args),
+      orderBy: { id: "asc" },
+      include: { bookmarks: { orderBy: { createdAt: "desc" } } }
+    }),
+    database.folder.count()
+  ]);
+  return { ...pageInfo(result, requestedSize), totalCount };
 }
 
 export async function listBookmarks(database: Database, args: PageArgs, filter: BookmarkFilter) {
@@ -66,13 +69,16 @@ export async function listBookmarks(database: Database, args: PageArgs, filter: 
       { notes: { contains: filter.search.trim(), mode: "insensitive" } }
     ];
   }
-  const result = await database.bookmark.findMany({
-    ...pagination(args),
-    where,
-    orderBy: { id: "asc" },
-    include: { folder: true }
-  });
-  return pageInfo(result, requestedSize);
+  const [result, totalCount] = await Promise.all([
+    database.bookmark.findMany({
+      ...pagination(args),
+      where,
+      orderBy: { id: "asc" },
+      include: { folder: true }
+    }),
+    database.bookmark.count({ where })
+  ]);
+  return { ...pageInfo(result, requestedSize), totalCount };
 }
 
 export async function createFolder(database: Database, name: string) {
@@ -120,6 +126,20 @@ export async function updateBookmark(database: Database, id: string, input: { ti
     data.folder = { connect: { id: folderId } };
   }
   return database.bookmark.update({ where: { id: bookmarkId }, data, include: { folder: true } });
+}
+
+export async function moveBookmark(database: Database, id: string, targetFolderId: string) {
+  const bookmarkId = idSchema.parse(id);
+  const folderId = idSchema.parse(targetFolderId);
+  const bookmark = await database.bookmark.findUnique({ where: { id: bookmarkId }, select: { id: true } });
+  if (!bookmark) throw new NotFoundError("Bookmark", bookmarkId);
+  const folder = await database.folder.findUnique({ where: { id: folderId }, select: { id: true } });
+  if (!folder) throw new NotFoundError("Folder", folderId);
+  return database.bookmark.update({
+    where: { id: bookmarkId },
+    data: { folder: { connect: { id: folderId } } },
+    include: { folder: true }
+  });
 }
 
 export async function deleteBookmark(database: Database, id: string) {

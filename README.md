@@ -42,14 +42,15 @@ The integration test uses the real database when `RUN_INTEGRATION=true`.
 
 Queries:
 
-- `folders(first, after)`: paginated folders, each including its bookmarks.
-- `bookmarks(first, after, folderId, search)`: paginated bookmarks, optionally filtered by folder and case-insensitive search across title, URL, and notes.
+- `bookmarks(first, after, folderId, search)`: paginated bookmarks with `totalCount`, optionally filtered by folder and case-insensitive search across title, URL, and notes.
+- `folders(first, after)`: paginated folders with nested bookmarks and `totalCount`.
 
 Mutations:
 
 - `createFolder(name)`
-- `createBookmark(input: { title, url, notes, folderId })`
+- `createBookmark(title, url, notes, folderId)`
 - `updateBookmark(id, input)`: update fields and optionally move to another folder.
+- `moveBookmark(id, targetFolderId)`: move a bookmark to another existing folder.
 - `deleteBookmark(id)`
 
 Invalid URLs, empty names, invalid cursors, duplicate folder names, and missing folders/bookmarks return clear GraphQL errors.

@@ -44,4 +44,38 @@ describe("GraphQL resolvers", () => {
     }, contextWith(database))).rejects.toBeInstanceOf(ValidationError);
     expect(created).toBe(false);
   });
+
+  it("moves a bookmark to an existing folder", async () => {
+    let movedFolderId: string | undefined;
+    const database = {
+      bookmark: {
+        findUnique: async () => ({ id: bookmark.id }),
+        update: async ({ data }: { data: { folder: { connect: { id: string } } } }) => {
+          movedFolderId = data.folder.connect.id;
+          return { ...bookmark, folderId: movedFolderId };
+        }
+      },
+      folder: { findUnique: async () => ({ id: "folder-2" }) }
+    };
+
+    const result = await resolvers.Mutation.moveBookmark(null, {
+      id: bookmark.id,
+      targetFolderId: "folder-2"
+    }, contextWith(database));
+
+    expect(result.folderId).toBe("folder-2");
+    expect(movedFolderId).toBe("folder-2");
+  });
+
+  it("returns a not found error when moving an unknown bookmark", async () => {
+    const database = {
+      bookmark: { findUnique: async () => null },
+      folder: { findUnique: async () => ({ id: "folder-2" }) }
+    };
+
+    await expect(resolvers.Mutation.moveBookmark(null, {
+      id: "invalid-id",
+      targetFolderId: "folder-2"
+    }, contextWith(database))).rejects.toBeInstanceOf(NotFoundError);
+  });
 });
