@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: book_manager
+          POSTGRES_PASSWORD: book_manager
+          POSTGRES_DB: book_manager
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://book_manager:book_manager@localhost:5432/book_manager?schema=public
+      RUN_INTEGRATION: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run gendb
+      - run: bunx prisma migrate deploy
+      - run: bun run sanity
+      - run: bun run test:integration
