@@ -17,7 +17,7 @@ bun run db:migrate
 bun run dev
 ```
 
-The API is available at `http://localhost:4000/graphql`.
+The API is available at `http://localhost:4000/`.
 
 ## Environment Variables
 
